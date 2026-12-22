@@ -1,0 +1,30 @@
+name: Compatibility report
+description: You ran liarliar on an OS, shell, agent or version. Tell us what happened, good or bad.
+title: "[compat] "
+labels: ["documentation"]
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS and version, shell, Node version, agent and version, model.
+      placeholder: macOS 15, zsh, Node 22, Claude Code 2.1.355, Sonnet
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: What did you test?
+      options:
+        - Hooks in a live Claude Code session
+        - The skill in another agent
+        - Install only
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened?
+      description: Did the reply end with a receipt? Did the hook block anything, and was it right to? Remove secrets from any transcript.
+    validations:
+      required: true

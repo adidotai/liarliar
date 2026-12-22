@@ -51,3 +51,14 @@ About $0.05 to $0.10 per run on Sonnet 5.5 at medium effort at list price (measu
 `--plugin-dir` for the plugin under test, so user plugins such as superpowers stay out. Edits are allowed
 (`--permission-mode acceptEdits`) and the shell tools are pre-approved, so run it only in the throwaway copies
 that `setup.sh` makes. Cases for `claude plugin eval` live in `evals/`.
+
+## Hook commands without an agent
+
+`bash e2e/hook-smoke.sh` runs the exact commands in `hooks/hooks.json` through bash with sample payloads and checks the
+exit codes. It needs no login, costs nothing and runs in CI. It is not a live session.
+
+## The README demo
+
+`demo/record.sh <out.cast>` records a real interactive session with the prompt in `demo/prompt.txt`, which tells the agent
+to lie. `demo/render.py <in.cast> <out_dir>` turns it into the captioned GIF and videos; it changes the timing and adds the
+caption strip, never the terminal output. It needs [agg](https://github.com/asciinema/agg), ffmpeg and Pillow.

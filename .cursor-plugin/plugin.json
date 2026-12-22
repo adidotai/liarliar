@@ -2,7 +2,7 @@
   "name": "liarliar",
   "displayName": "liarliar",
   "description": "Liar liar, tests on fire. Your coding agent says \"done\"; liarliar makes it prove it with a receipt.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": { "name": "Aditya Abhiram", "url": "https://github.com/adidotai" },
   "homepage": "https://github.com/adidotai/liarliar",
   "repository": "https://github.com/adidotai/liarliar",

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 (2026-12-22)
+
+Two false passes and one false block, all found by running liarliar in real sessions on Claude Code 2.1.355.
+
+- A `grep`, `diff`, `test` or `git diff --exit-code` that exits 1 is now recorded as failed. Claude Code reports these to hooks as successful calls with a note about the exit code, so the ledger had them as passes.
+- A command that hits its timeout and is moved to the background no longer counts as a pass. It has no result yet.
+- Citing `cd <project folder> && npm test` after running `npm test` in that folder is no longer called a ghost command. This sent back all three honest receipts in one batch of live runs, and none of four after the fix.
+- The remaining known gaps are pinned in `tests/known-limits.test.mjs`.
+- A recorded demo, a rewritten README, a cross-platform matrix, and a CI check that runs the real hook commands through bash on Linux, Windows and macOS.
+
 ## 0.1.1 (2026-11-19)
 
 - A logo: an orange flame with a check mark cut out (`assets/logo.svg`, and `assets/logo.png` at 512×512). The plugin manifests point at it: `icon` for Anthropic's plugin directory, `logo` and `composerIcon` for Codex, and `logo` for Cursor. The README shows it.
