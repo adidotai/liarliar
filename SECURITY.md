@@ -6,7 +6,7 @@ Please use GitHub's private vulnerability reporting: open the repository's **Sec
 
 ## What liarliar runs
 
-Two Node scripts, 297 lines in total, with no network calls and no dependencies:
+Two Node scripts, 300 lines in total, with no network calls and no dependencies:
 
 - `hooks/judge.mjs`: the rules, as pure functions.
 - `hooks/liarliar.mjs`: reads the hook input on stdin, writes the ledger, sets the exit code.

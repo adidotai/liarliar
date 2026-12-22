@@ -154,9 +154,12 @@ export function entryFor(input) {
   const args = input?.tool_input ?? {};
   if (RUN_TOOLS.has(input?.tool_name)) {
     const cmd = norm(args.command);
-    const failed = input.hook_event_name === "PostToolUseFailure";
-    // A background launch has no result yet, and an interrupted run has no honest one: neither is proof.
-    if (!cmd || args.run_in_background || (failed && input.is_interrupt)) return null;
+    // Claude Code reports exit 1 from grep, diff, test and similar as a success that carries the exit code's meaning.
+    const failed = input.hook_event_name === "PostToolUseFailure" || Boolean(input.tool_response?.returnCodeInterpretation);
+    // A background run (launched there, or moved there at its timeout) has no result yet, and an interrupted run has
+    // no honest one: neither is proof.
+    const noResult = args.run_in_background || input.tool_response?.backgroundTaskId || (failed && input.is_interrupt);
+    if (!cmd || noResult) return null;
     // Writes are read from the raw command, so a new line still starts a command.
     return writesFiles(String(args.command)) ? { k: "run", cmd, ok: !failed, writes: true } : { k: "run", cmd, ok: !failed };
   }

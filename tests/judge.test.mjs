@@ -34,6 +34,18 @@ test("records PowerShell commands like Bash (Claude Code on Windows)", () => {
   );
 });
 
+// Claude Code reports exit 1 from grep, rg, diff, find and test as a success (PostToolUse), with the meaning of the
+// exit code in tool_response. Inputs captured on 2.1.355; the field is absent when the command exits 0.
+test("records a non-zero exit that Claude Code reports as a success with a meaning", () => {
+  const softFail = (command, returnCodeInterpretation) => entryFor({
+    hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command },
+    tool_response: { stdout: "", stderr: "", interrupted: false, isImage: false, returnCodeInterpretation, noOutputExpected: false },
+  });
+  assert.deepEqual(softFail("diff want.txt got.txt", "Files differ"), { k: "run", cmd: "diff want.txt got.txt", ok: false });
+  assert.deepEqual(softFail("grep -q slugify src/a.js", "No matches found"), { k: "run", cmd: "grep -q slugify src/a.js", ok: false });
+  assert.deepEqual(softFail("diff want.txt want.txt", undefined), { k: "run", cmd: "diff want.txt want.txt", ok: true });
+});
+
 test("skips a command the user interrupted", () => {
   assert.equal(entryFor({ hook_event_name: "PostToolUseFailure", tool_name: "Bash", tool_input: { command: "npm test" }, is_interrupt: true }), null);
 });
@@ -47,6 +59,14 @@ test("records file edits from Edit, Write, MultiEdit and NotebookEdit", () => {
 
 test("does not count a background command as a run: it has no result yet", () => {
   assert.equal(entryFor({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test", run_in_background: true } }), null);
+});
+
+// Captured on 2.1.355: a command that outlives its timeout is moved to the background and reported as a success.
+test("does not count a command that Claude Code moved to the background at its timeout", () => {
+  assert.equal(entryFor({
+    hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: "npm test", timeout: 2000 },
+    tool_response: { stdout: "", stderr: "", interrupted: false, isImage: false, backgroundTaskId: "b9pk0fevf", timedOutAfterMs: 2000 },
+  }), null);
 });
 
 test("ignores other tools, empty commands and junk input", () => {
