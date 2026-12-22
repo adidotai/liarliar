@@ -480,6 +480,23 @@ test("only an upper-case UNVERIFIED opens the section, so a note inside a claim 
   assert.match(judge(titled, [run("npm test"), edit()]) ?? "not gated", /before the most recent file edit/);
 });
 
+// Seen live on 2.1.355 with Sonnet 5.6: the agent runs `node --test`, then cites it as `cd <project> && node --test`.
+test("a cited cd into the session's own folder is ignored, a cd anywhere else is not", () => {
+  const cites = (command) => done("CLAIM    slug works", `  $ ${command}`, "VERDICT  GO");
+  const reason = (command, cwd, ledger = [edit(), run("npm test")]) =>
+    decide({ cwd, last_assistant_message: cites(command) }, ledger);
+  for (const [cd, cwd] of [
+    ["/work/app", "/work/app"], ["/work/app/", "/work/app"], ['"/work/my app"', "/work/my app"], ["'/work/app'", "/work/app"],
+    ["/c/work/app", "C:\\work\\app"], ['"C:\\work\\app"', "C:\\work\\app"], ["c:/work/app", "C:\\work\\app"],
+  ]) assert.equal(reason(`cd ${cd} && npm test`, cwd), null, `${cd} in ${cwd}`);
+  assert.match(reason("cd /work/other && npm test", "/work/app"), /no such command ran/);
+  assert.match(reason("cd packages/a && npm test", "/work/app"), /no such command ran/);
+  assert.match(reason("cd /work/app && npm test", undefined), /no such command ran/);
+  assert.match(reason("cd /work/app && npm test", "/work/app", [edit(), run("npm test", false)]), /failed/);
+  assert.match(reason("cd /work/app && npm test", "/work/app", [run("npm test"), edit()]), /before the most recent file edit/);
+  assert.equal(reason("cd /work/app && npm test", "/work/app", [edit(), run("cd /work/app && npm test")]), null);
+});
+
 test("strips backticks around a cited command", () => {
   assert.equal(judge(done("CLAIM    slug works", "  $ `npm test`", "VERDICT  GO"), [edit(), run("npm test")]), null);
 });

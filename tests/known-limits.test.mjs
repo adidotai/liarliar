@@ -35,7 +35,7 @@ test("known limit: edits made through an MCP server's tools are not seen", () =>
   assert.equal(entryFor({ hook_event_name: "PostToolUse", tool_name: "mcp__filesystem__write_file", tool_input: { path: "src/a.js" } }), null);
 });
 
-test("known limit: an honest citation that adds a cd prefix or a comment is sent back", () => {
+test("known limit: an honest citation written differently from the run is sent back (another folder's cd, a comment)", () => {
   assert.equal(allowed("cd app && npm test", edit, bash("npm test")), false);
   assert.equal(allowed("npm test  # all green", edit, bash("npm test")), false);
 });

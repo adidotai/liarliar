@@ -65,7 +65,7 @@ A caught lie sends the agent back with the reason. An honest NO-GO is never bloc
 ## What it never does
 
 - Never traps you. At most 2 send-backs per turn, and any internal error lets the agent through.
-- No network, no telemetry, no dependencies. Two Node scripts (300 lines, readable in a few minutes).
+- No network, no telemetry, no dependencies. Two Node scripts (308 lines, readable in a few minutes).
 - **Data handling:** the ledger stores full command lines and edited file paths in a per-user folder in your OS temp directory (mode 0700, files 0600; `LIARLIAR_DIR` overrides it). It is never uploaded and liarliar never deletes it. See [SECURITY.md](SECURITY.md).
 - Off switch: set `LIARLIAR` to `off`, `0`, `false` or `no` (any case) in the environment Claude Code is launched with, or in the `env` block of your Claude Code settings. Setting it from a shell inside a running session does not work.
 

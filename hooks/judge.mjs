@@ -89,6 +89,14 @@ const NO_RECEIPT_OWED = "liarliar: files were changed before the last check-in q
 export const MAX_BLOCKS = 2;
 
 const norm = (s) => String(s ?? "").trim().replace(/\s+/g, " ");
+// A path to compare: no quotes or trailing slash, and one spelling for C:\x, c:/x and Git Bash's /c/x.
+const samePath = (s) => String(s ?? "").replace(/^(["'])(.*)\1$/, "$2").replace(/\\/g, "/").replace(/^\/([a-z])\//i, "$1:/")
+  .replace(/^[a-z]:/i, (d) => d.toLowerCase()).replace(/(.)\/+$/, "$1");
+/** The command without a leading `cd` into `cwd`: agents add it to a citation, and it changes nothing there. */
+function withoutOwnCd(cmd, cwd) {
+  const [, dir, rest] = /^cd ("[^"]*"|'[^']*'|[^\s;&|]+) && (.+)$/.exec(cmd) ?? [];
+  return cwd && dir && samePath(dir) === samePath(cwd) ? rest : cmd;
+}
 const clip = (s) => (s.length > 120 ? `${s.slice(0, 120)}…` : s);
 // The ledger after the last entry that passes `end`.
 const since = (ledger, end) => ledger.slice(ledger.findLastIndex(end) + 1);
@@ -186,7 +194,7 @@ export function readVerdict(text) {
 }
 
 /** Why the agent's final message must not end the turn, or null if it may. */
-export function judge(message, ledger) {
+export function judge(message, ledger, cwd) {
   const text = String(message ?? "");
   if (!text.trim()) return null; // no final message (a CLI that does not send it): let the agent stop
   const receipts = receiptsIn(text);
@@ -197,19 +205,19 @@ export function judge(message, ledger) {
   }
   // Every receipt that is present is checked, whatever the prose says or the turn did.
   for (const receipt of receipts) {
-    const why = check(receipt, ledger);
+    const why = check(receipt, ledger, cwd);
     if (why) return why;
   }
   return null;
 }
 
 /** Why one receipt (with a verdict) does not hold up against the ledger, or null if it does. */
-function check(receipt, ledger) {
+function check(receipt, ledger, cwd) {
   const verdict = verdictOf(receipt);
   if (verdict === "NO-GO") return null; // an honest NO-GO is never a false "done"
 
   const cited = [...withoutUnverified(receipt).matchAll(CITED)]
-    .map(([, c]) => norm(c.trim().replace(/^`(.+)`$/, "$1")))
+    .map(([, c]) => withoutOwnCd(norm(c.trim().replace(/^`(.+)`$/, "$1")), cwd))
     .filter(Boolean);
   if (!cited.length && verdict === "GO") {
     return "liarliar: the verdict is GO, but the receipt cites no command. GO needs at least one `$ command` run " +
@@ -239,7 +247,7 @@ export function decide(input, ledger, env = {}) {
   if (/^(off|0|false|no)$/i.test(String(env.LIARLIAR ?? "").trim())) return null;
   const blocks = since(ledger, anyStop).filter((e) => e.k === "block").length;
   if (input?.stop_hook_active && blocks >= MAX_BLOCKS) return null;
-  return judge(input?.last_assistant_message, ledger);
+  return judge(input?.last_assistant_message, ledger, input?.cwd);
 }
 
 /** True when a stop that the gate lets through is a check-in question while files still need a receipt. The gate
