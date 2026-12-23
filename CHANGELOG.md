@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 (2026-12-23)
+
+- A run that hides the exit code no longer counts as proof. `npm test | tail`, `npm test || true`, `npm test; echo done` and `npm test &` all exit 0 when the tests fail, and the ledger had them as passes. The message names what the exit code belonged to.
+- What still counts: `set -o pipefail; npm test | tail`, `npm test && …`, `npm test || exit 1`, and `npm test; echo "exit $?"` when it printed 0. Commands that only show something, such as `git diff | head` or `grep x src || echo none`, are left alone.
+- These rules are compared with bash itself in `tests/hidden-exit-bash.test.mjs`. The forms that are still missed are pinned in `tests/known-limits.test.mjs`.
+
 ## 0.1.2 (2026-12-23)
 
 Two false passes and one false block, all found by running liarliar in real sessions on Claude Code 2.1.355.

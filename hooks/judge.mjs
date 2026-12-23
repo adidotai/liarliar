@@ -97,6 +97,7 @@ function withoutOwnCd(cmd, cwd) {
   const [, dir, rest] = /^cd ("[^"]*"|'[^']*'|[^\s;&|]+) && (.+)$/.exec(cmd) ?? [];
   return cwd && dir && samePath(dir) === samePath(cwd) ? rest : cmd;
 }
+const endsIn = (run, cmd) => run.cmd.endsWith(` && ${cmd}`) || run.cmd.endsWith(`; ${cmd}`);
 const clip = (s) => (s.length > 120 ? `${s.slice(0, 120)}…` : s);
 // The ledger after the last entry that passes `end`.
 const since = (ledger, end) => ledger.slice(ledger.findLastIndex(end) + 1);
@@ -107,6 +108,137 @@ const plainStop = (e) => e.k === "stop" && !e.ask;
 function writesFiles(cmd) {
   const bare = cmd.replace(QUOTED, (q) => (TEMP_START.test(q.slice(1)) ? "/tmp/" : "''"));
   return WRITES.test(bare) || WRITES_ANY_CASE.test(bare);
+}
+
+// Commands that only show, find or set something up. Their exit code is not the proof a receipt rests on, so
+// `git diff | head`, `grep x src || echo none` and `cd app; npm test` hide nothing.
+const NOT_A_CHECK = new Set(("cat head tail less more ls tree find stat file wc sort uniq cut tr column nl sed awk jq " +
+  "grep egrep fgrep rg ag diff cmp test [ [[ git gh curl wget ps df du env which type date pwd whoami uname echo printf " +
+  "cd pushd popd export unset source . alias set shopt trap ulimit umask sleep wait kill pkill true : exit return " +
+  "mkdir rm cp mv ln touch chmod").split(" "));
+// The end of a pipe that succeeds whatever it reads. Another last command (`grep -q`, `jq -e`) can be the check itself.
+const PASS_THROUGH = new Set("tail head cat tee less more sed awk sort uniq wc tr cut column nl fold tac".split(" "));
+const PREFIX = /^(?:\w+=(?:"[^"]*"|'[^']*'|\S*)(?:\s+|$)|(?:sudo|time|env|command|nohup|!)\s+)+/;
+const program = (text) => (/^\S+/.exec(text.replace(PREFIX, ""))?.[0] ?? "").replace(/^.*\//, "");
+const checksNothing = (text) => {
+  const name = program(text);
+  return !name || NOT_A_CHECK.has(name) || /\s(?:--version|-v)$/.test(text);
+};
+const HEREDOC = /<<-?[ \t]*(["']?)([\w-]+)\1/y;
+
+/** A Bash command as its top-level parts, each with the operator after it, or null when it is not a plain list
+ * (a loop, a conditional, an open quote). Text in quotes, (…) and {…} stays whole. One pass, so linear. */
+function shellParts(cmd) {
+  const parts = [];
+  const heredocs = [];
+  let start = 0;
+  let depth = 0;
+  const cut = (at, op, next) => {
+    const text = norm(cmd.slice(start, at));
+    if (text) parts.push({ text, op });
+    start = next;
+  };
+  for (let i = 0; i < cmd.length; i++) {
+    const c = cmd[i];
+    if (c === "\\") i++;
+    else if (c === "'" || c === "`") {
+      i = cmd.indexOf(c, i + 1);
+      if (i < 0) return null;
+    } else if (c === '"') {
+      for (i++; i < cmd.length && cmd[i] !== '"'; i++) if (cmd[i] === "\\") i++;
+      if (i >= cmd.length) return null;
+    } else if (c === "(" || c === "{") depth++;
+    else if (c === ")" || c === "}") {
+      if (--depth < 0) return null;
+    } else if (c === "#" && (i === 0 || /[\s;&|(]/.test(cmd[i - 1]))) {
+      const end = cmd.indexOf("\n", i);
+      if (!depth) cut(i, ";", end < 0 ? cmd.length : end);
+      i = (end < 0 ? cmd.length : end) - 1;
+    } else if (c === "<" && cmd.startsWith("<<<", i)) i += 2;
+    else if (c === "<" && cmd[i + 1] === "<") {
+      HEREDOC.lastIndex = i;
+      const found = HEREDOC.exec(cmd);
+      if (!found) return null;
+      heredocs.push(found[2]);
+      i = HEREDOC.lastIndex - 1;
+    } else if (c === "\n") {
+      const at = i;
+      while (heredocs.length) {
+        const word = heredocs.shift();
+        let line;
+        do {
+          if (i < 0 || i >= cmd.length) return null;
+          const end = cmd.indexOf("\n", i + 1);
+          line = cmd.slice(i + 1, end < 0 ? cmd.length : end).trim();
+          i = end;
+        } while (line !== word);
+        if (i < 0) i = cmd.length;
+      }
+      if (!depth) cut(at, ";", i + 1);
+    } else if (!depth && c === ";") cut(i, ";", i + 1);
+    else if (!depth && c === "|" && cmd[i - 1] !== ">") {
+      const two = cmd[i + 1] === "|" || cmd[i + 1] === "&";
+      cut(i, cmd[i + 1] === "|" ? "||" : "|", i + (two ? 2 : 1));
+      if (two) i++;
+    } else if (!depth && c === "&" && cmd[i + 1] === "&") {
+      cut(i, "&&", i + 2);
+      i++;
+    } else if (!depth && c === "&" && cmd[i + 1] !== ">" && !/[<>]/.test(cmd[i - 1] ?? "")) cut(i, "&", i + 1);
+  }
+  if (depth || heredocs.length) return null;
+  cut(cmd.length, "", cmd.length);
+  return parts.some((p) => /^(?:for|while|until|if|case|select|function|do|then|else|done|fi)\b/.test(p.text)) ? null : parts;
+}
+
+/** Whether `text` is an echo that printed exit code 0, read from the output: `echo "exit $?"`, or ${PIPESTATUS[0]}
+ * for the first command of a pipe. */
+function printedZero(text, variable, stdout) {
+  const [, start, name] = /^echo "?([^"'$]*)(\$\?|\$\{PIPESTATUS\[0\]\})/.exec(text) ?? [];
+  if (name !== variable) return false;
+  const line = stdout.split("\n").findLast((l) => l.startsWith(start) && /^\d/.test(l.slice(start.length)));
+  return line !== undefined && /^0(?!\d)/.test(line.slice(start.length));
+}
+
+/** The parts of a passing Bash command whose own failure would not have shown: { cmd, by }, where `by` is what the
+ * exit code belonged to instead. `check: true` marks a pipe whose last command may be the check itself. */
+function hiddenParts(command, stdout = "") {
+  const parts = shellParts(command) ?? [];
+  let pipefail = false;
+  let errexit = false;
+  for (const p of parts) {
+    if (/^set\s/.test(p.text)) {
+      const on = !/\s\+/.test(p.text);
+      if (/\spipefail\b/.test(p.text)) pipefail = on;
+      if (/\s[-+][a-z]*e/.test(p.text)) errexit = on;
+    }
+    Object.assign(p, { pipefail, errexit });
+  }
+  const hidden = [];
+  let checksAfter = false; // `check1; check2` is two results to read, not one hidden by the other
+  let exits = false; // a later `exit $code` reports a result that was kept
+  let last = null; // the last command of the current pipe
+  let lost = null; // what hides a failure of the current pipe, or null when it shows
+  let firstShown = false; // the first command of the current pipe had its exit code printed
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const { text, op, ...mode } = parts[i];
+    const next = parts[i + 1];
+    if (op !== "|") {
+      last = program(text);
+      firstShown = op === ";" && printedZero(next?.text ?? "", "${PIPESTATUS[0]}", stdout);
+      if (op === "||") lost = /^(?:exit|return|false)\b|^[({].*\bexit\b/.test(next?.text ?? "") ? null : "||";
+      else if (op === ";") lost = !next || mode.errexit || exits || checksAfter || printedZero(next.text, "$?", stdout) ? null : ";";
+      else if (op === "&") lost = next ? null : "&"; // with more after it, it is a server for the next command
+      else if (op === "") lost = null;
+      // after `&&` a failure skips what follows, so it shows or hides exactly as the next pipe does
+    }
+    const piped = op === "|" && !mode.pipefail;
+    const first = parts[i - 1]?.op !== "|";
+    const by = firstShown && first && op === "|" ? null : piped ? last : lost;
+    if (by && !checksNothing(text)) hidden.push(piped && !PASS_THROUGH.has(last) ? { cmd: text, by, check: true } : { cmd: text, by });
+    if (!checksNothing(text)) checksAfter = true;
+    if (/^exit\s+"?\$/.test(text)) exits = true;
+  }
+  return hidden.reverse().slice(0, 20);
 }
 const isEdit = (e) => e.k === "edit" || (e.k === "run" && e.writes === true);
 // Where the last file edit sits in the ledger: an edit at its own index, a writing run just before its own
@@ -168,8 +300,11 @@ export function entryFor(input) {
     // no honest one: neither is proof.
     const noResult = args.run_in_background || input.tool_response?.backgroundTaskId || (failed && input.is_interrupt);
     if (!cmd || noResult) return null;
-    // Writes are read from the raw command, so a new line still starts a command.
-    return writesFiles(String(args.command)) ? { k: "run", cmd, ok: !failed, writes: true } : { k: "run", cmd, ok: !failed };
+    const entry = { k: "run", cmd, ok: !failed };
+    // Both are read from the raw command, so a new line still starts a command.
+    if (writesFiles(String(args.command))) entry.writes = true;
+    const hides = !failed && input.tool_name === "Bash" ? hiddenParts(String(args.command), String(input.tool_response?.stdout ?? "")) : [];
+    return hides.length ? { ...entry, hides } : entry;
   }
   if (EDIT_TOOLS.has(input?.tool_name)) return { k: "edit", file: args.file_path ?? args.notebook_path ?? "" };
   return null;
@@ -211,6 +346,18 @@ export function judge(message, ledger, cwd) {
   return null;
 }
 
+/** What hides the exit code of `cmd` in a passing run, as { cmd, by }, or undefined when that run proves it. */
+function hiddenIn(run, cmd) {
+  if (!run.ok || !Array.isArray(run.hides)) return undefined;
+  if (run.cmd === cmd) return run.hides.find((h) => !h.check);
+  // The run ends in the cited command: only what the citation itself hides matters, not what came before it.
+  if (endsIn(run, cmd)) {
+    const own = new Set(hiddenParts(cmd).map((h) => h.cmd));
+    return run.hides.find((h) => !h.check && own.has(h.cmd));
+  }
+  return run.hides.find((h) => h.cmd.includes(cmd) || (!h.check && cmd.includes(h.cmd)));
+}
+
 /** Why one receipt (with a verdict) does not hold up against the ledger, or null if it does. */
 function check(receipt, ledger, cwd) {
   const verdict = verdictOf(receipt);
@@ -228,12 +375,20 @@ function check(receipt, ledger, cwd) {
     const all = ledger.flatMap((e, i) => (e.k === "run" && e.cmd.includes(cmd) ? [{ ...e, i }] : []));
     // When the cited command itself ran (alone, or after `cd x &&` / `x;`), only those runs count:
     // a narrower `npm test -- --grep slug` must not stand in for a failed or stale `npm test`.
-    const whole = all.filter((e) => e.cmd === cmd || e.cmd.endsWith(` && ${cmd}`) || e.cmd.endsWith(`; ${cmd}`));
+    const whole = all.filter((e) => e.cmd === cmd || endsIn(e, cmd));
     const runs = whole.length ? whole : all;
     if (!runs.length) return `liarliar: the receipt cites \`${clip(cmd)}\`, but no such command ran in this session (background runs do not count). ${RULE}`;
     const fresh = runs.filter((e) => e.i > lastEdit);
     if (!fresh.length) return `liarliar: \`${clip(cmd)}\` last ran before the most recent file edit, so it says nothing about the current code. ${RULE}`;
-    if (!fresh.at(-1).ok) {
+    // A passing run that hides the command's exit code proves nothing either way, so it is set aside.
+    const shown = fresh.filter((e) => !hiddenIn(e, cmd));
+    if (!shown.length) {
+      const h = hiddenIn(fresh.at(-1), cmd);
+      return `liarliar: \`${clip(h.cmd.includes(cmd) ? cmd : h.cmd)}\` ran, but the exit code of that run belongs to what follows it (\`${clip(h.by)}\`), so a ` +
+        "failure would not have shown. A run is proof when the command is alone, comes last, is followed by `&&`, or is " +
+        `piped after \`set -o pipefail;\`. ${RULE}`;
+    }
+    if (!shown.at(-1).ok) {
       return `liarliar: the latest run of \`${clip(cmd)}\` failed (non-zero exit), but the verdict is not NO-GO. ` +
         "A cited command is proof only when it exits 0 on success; a check that passes by finding nothing can be " +
         `negated, like \`! grep -q pattern\`. ${RULE}`;

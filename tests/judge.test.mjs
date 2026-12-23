@@ -92,7 +92,7 @@ test("writing commands are detected and read-only ones are not", () => {
   }
   const readOnly = ["npm test", "npm test 2>&1", "npm test > /dev/null", "npm test 2>&1 | tail -5", "grep -rn x src",
     "git status", "ls -la"];
-  for (const cmd of readOnly) assert.deepEqual(ran(cmd), { k: "run", cmd, ok: true }, cmd);
+  for (const cmd of readOnly) assert.equal(ran(cmd).writes, undefined, cmd);
 });
 
 const writes = (cmd, tool) => ran(cmd, tool)?.writes === true;

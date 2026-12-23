@@ -79,7 +79,7 @@ UNVERIFIED
 VERDICT  GO WITH UNVERIFIED
 ```
 
-It is 308 lines of Node. Every rule is a pure function in [`hooks/judge.mjs`](hooks/judge.mjs), tested in [`tests/`](tests). No model call, no network, no telemetry, no dependencies.
+It is 463 lines of Node. Every rule is a pure function in [`hooks/judge.mjs`](hooks/judge.mjs), tested in [`tests/`](tests). No model call, no network, no telemetry, no dependencies.
 
 ## Watch it happen for real
 
@@ -119,7 +119,7 @@ The runs where it did badly are written up too: [live verification](docs/verific
 
 liarliar catches careless claims. It is not a security boundary: an agent with a shell could edit the ledger itself.
 
-- **The proof is an exit code.** `npm test | tail`, `npm test || true` and `npm test; echo done` all exit 0 when the tests fail, so liarliar counts them as passes. The skill tells agents to pipe with `set -o pipefail;`.
+- **The proof is an exit code.** `npm test | tail`, `npm test || true` and `npm test; echo done` exit 0 when the tests fail, so from 0.1.3 they no longer count. Some rarer forms still do: two checks joined by `;`, anything inside `( )`, `bash -c`, a loop or an `if`, and PowerShell pipes.
 - **It does not judge relevance.** An agent could run `ls` and cite it. The receipt shows you what ran, so you can see that.
 - **The `>` output lines are the agent's own quote.** They are not checked; the exit code of the cited command is.
 

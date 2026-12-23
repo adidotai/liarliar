@@ -10,10 +10,23 @@ const edit = entryFor({ hook_event_name: "PostToolUse", tool_name: "Edit", tool_
 const go = (cmd) => `Fixed.\n\n\`\`\`receipt\nCLAIM    it works\n  $ ${cmd}\n  > pass\nVERDICT  GO\n\`\`\``;
 const allowed = (cited, ...ledger) => judge(go(cited), ledger) === null;
 
-test("known limit: a run whose exit code belongs to something else still counts for the command inside it", () => {
-  for (const ran of ["npm test | tail -5", "npm test || true", "npm test; echo done", "npm test &"]) {
-    assert.equal(allowed("npm test", edit, bash(ran)), true, ran);
-  }
+test("known limit: some runs that hide a failure still count for the command inside them", () => {
+  // Closed in 0.1.3: `| tail`, `|| true`, `; echo done`, `&` (tests/hidden-exit.test.mjs). Still open:
+  for (const ran of [
+    "npm test; npm run lint", // two checks joined by `;`: the first one's failure shows only in the output
+    "(npm test | tail -5)", 'bash -c "npm test | tail -5"', // inside parentheses or a nested shell
+    "if npm test; then echo ok; else echo no; fi", "for i in 1 2; do npm test; done", // conditionals and loops
+    "npm test & wait",
+  ]) assert.equal(allowed("npm test", edit, bash(ran)), true, ran);
+});
+
+test("known limit: a piped check whose last command is not a plain filter is accepted when cited whole", () => {
+  assert.equal(allowed("npm test | grep pass", edit, bash("npm test | grep pass")), true);
+});
+
+test("known limit: a PowerShell pipe is not examined", () => {
+  const ran = entryFor({ hook_event_name: "PostToolUse", tool_name: "PowerShell", tool_input: { command: "npm test | Select-Object -Last 5" } });
+  assert.equal(allowed("npm test", edit, ran), true);
 });
 
 test("known limit: matching is textual, so a run that only mentions the command counts", () => {

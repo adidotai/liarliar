@@ -65,7 +65,7 @@ VERDICT  GO WITH UNVERIFIED
 - Does not count: reading the code, "the change is small", "this should pass", output you did not read, or a run
   from before your last edit (stale: run it again).
 - The command's own exit code is the proof. Run it unpiped, or start with `set -o pipefail;` before piping into
-  `tail` or `head`; otherwise the pipe reports `tail`'s exit code. A check that passes by finding nothing must
+  `tail` or `head`; otherwise the exit code is `tail`'s, and the run proves nothing. A check that passes by finding nothing must
   still exit 0: `! grep -rq oldName src/`.
 - Never skip the run because the fix looks obvious, call a failure "probably unrelated", or skip, weaken or
   delete a failing test. Report it.
