@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.2 (2026-12-22)
+## 0.1.2 (2026-12-23)
 
 Two false passes and one false block, all found by running liarliar in real sessions on Claude Code 2.1.355.
 

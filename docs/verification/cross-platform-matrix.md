@@ -15,8 +15,8 @@ Status: **Passed** (all three columns), **Partially verified** (some), **Not tes
 | Windows 11 | Git Bash | Claude Code 2.1.311 | Passed 2026-11-04 | Passed 2026-11-04 | Passed 2026-11-04, headless ([runs](../verification.md)); not repeated on 0.1.1 or 0.1.2 | Passed for 0.1.0 |
 | Ubuntu (GitHub runner) | bash | Node 18 and 22 | Passed 2026-12-23 ([CI][ci]) | Passed 2026-12-23, including `hook-smoke.sh` ([CI][ci]) | Not tested | Partially verified |
 | Windows (GitHub runner) | PowerShell for the tests, Git Bash for the hooks | Node 18 and 22 | Passed 2026-12-23, 135 of 136 with 1 skipped on Node 22 ([CI][ci]) | Passed 2026-12-23, including `hook-smoke.sh` ([CI][ci]) | Not tested on this runner | Partially verified |
-| macOS (GitHub runner) | bash | Node 22 (the Node 18 job was still queued when this was written) | Passed 2026-12-23 ([CI][ci]) | Passed 2026-12-23, including `hook-smoke.sh` ([CI][ci]) | Not tested | Partially verified |
-| macOS (GitHub runner) | zsh | Node 22 (the Node 18 job was still queued when this was written) | Passed 2026-12-23 ([CI][ci]) | Hook script passed 2026-12-23 ([CI][ci]); the hooks themselves always run in bash | Not tested | Partially verified |
+| macOS (GitHub runner) | bash | Node 18 and 22 | Passed 2026-12-23 ([CI][ci]) | Passed 2026-12-23, including `hook-smoke.sh` ([CI][ci]) | Not tested | Partially verified |
+| macOS (GitHub runner) | zsh | Node 18 and 22 | Passed 2026-12-23 ([CI][ci]) | Hook script passed 2026-12-23 ([CI][ci]); the hooks themselves always run in bash | Not tested | Partially verified |
 
 [ci]: https://github.com/adidotai/liarliar/actions/runs/51273096539
 
