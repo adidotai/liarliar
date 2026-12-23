@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- New artwork: an animated robot whose nose grows when it lies, with pictures of the five lies and of how the gate works. `assets/readme/build.py` draws it. The README is rebuilt around it.
+
 ## 0.1.2 (2026-12-23)
 
 Two false passes and one false block, all found by running liarliar in real sessions on Claude Code 2.1.355.
