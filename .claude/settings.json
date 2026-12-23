@@ -2,5 +2,6 @@
   "extraKnownMarketplaces": {
     "liarliar": { "source": { "source": "directory", "path": "./" } }
   },
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
   "enabledPlugins": { "liarliar@liarliar": true }
 }

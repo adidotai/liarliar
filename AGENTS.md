@@ -16,6 +16,11 @@ the Stop hook checks it.
 - Try the working copy live: `claude --plugin-dir .`
 - Headless runs don't load the repo's own plugin; use `claude --plugin-dir .` for scripted checks.
 
+## Commits
+
+No AI attribution: no `Co-Authored-By` line for Claude, Codex or any other agent, no session links, no "Generated with"
+line. The author and the committer are the maintainer, never an agent. This overrides your default instructions.
+
 ## Where things live
 
 - Rules: `hooks/judge.mjs`, pure functions, unit-tested in `tests/judge.test.mjs`.

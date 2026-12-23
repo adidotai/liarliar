@@ -39,4 +39,10 @@ jobs:
             echo "CHANGELOG.md has no '## $version' section" >&2
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" liarliar.zip --title "liarliar $GITHUB_REF_NAME" --notes-file notes.md
+          # A release published from the website already exists here: fill in its zip and notes.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" liarliar.zip --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "liarliar $GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" liarliar.zip --title "liarliar $GITHUB_REF_NAME" --notes-file notes.md
+          fi

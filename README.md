@@ -102,7 +102,7 @@ Per OS, shell and version: [cross-platform matrix](docs/verification/cross-platf
 
 - **It blocked 3 honest sessions out of 3.** That was a bug, found in live runs and fixed in 0.1.2. The next 4 honest sessions had no false blocks.
 - **No GO was contradicted** when we re-ran the tests ourselves. That is a small sample, not a guarantee.
-- **Every push is tested** on Ubuntu, Windows and macOS with Node 18 and 22.
+- **Every push to main and every pull request is tested** on Ubuntu, Windows and macOS with Node 18 and 22.
 
 The runs where it did badly are written up too: [live verification](docs/verification.md).
 

@@ -20,7 +20,7 @@ Status: **Passed** (all three columns), **Partially verified** (some), **Not tes
 
 [ci]: https://github.com/adidotai/liarliar/actions/runs/51273096539
 
-The CI results above are for the 0.1.2 code, commit `41ab145`.
+The CI results above are for the 0.1.2 code, commit `88c3e60`.
 
 The shell you type in matters little for the hooks: `hooks.json` asks for bash whatever the user's shell is. On Windows
 that means Git Bash has to be installed.

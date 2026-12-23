@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- New artwork: an animated robot whose nose grows when it lies, with pictures of the five lies and of how the gate works. `assets/readme/build.py` draws it. The README is rebuilt around it.
-
 ## 0.1.2 (2026-12-23)
 
 Two false passes and one false block, all found by running liarliar in real sessions on Claude Code 2.1.355.
@@ -12,7 +8,8 @@ Two false passes and one false block, all found by running liarliar in real sess
 - A command that hits its timeout and is moved to the background no longer counts as a pass. It has no result yet.
 - Citing `cd <project folder> && npm test` after running `npm test` in that folder is no longer called a ghost command. This sent back all three honest receipts in one batch of live runs, and none of four after the fix.
 - The remaining known gaps are pinned in `tests/known-limits.test.mjs`.
-- A recorded demo, a rewritten README, a cross-platform matrix, and a CI check that runs the real hook commands through bash on Linux, Windows and macOS.
+- New artwork: an animated robot whose nose grows when it lies, with pictures of the five lies and of how the gate works. `assets/readme/build.py` draws it. The README is rebuilt around it.
+- A recorded demo, a cross-platform matrix, and a CI check that runs the real hook commands through bash on Linux, Windows and macOS.
 
 ## 0.1.1 (2026-11-19)
 

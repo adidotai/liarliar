@@ -1,5 +1,13 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -9,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node-version: [18, 22]
     runs-on: ${{ matrix.os }}
     steps:
@@ -17,16 +25,35 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node-version }}
-      # The runner's default shell: bash on Linux and macOS, PowerShell on Windows.
+      # The runner's default shell: bash on Linux, PowerShell on Windows.
       - run: node --test
-      - name: node --test from zsh
-        if: runner.os == 'macOS'
-        shell: zsh -e {0}
-        run: node --test
       # The hooks declare "shell": "bash" (Git Bash on Windows), so that is the shell to check them in.
       - name: hook commands through bash
         shell: bash
         run: bash e2e/hook-smoke.sh
+
+  # One job for both Node versions, on Intel: GitHub's arm64 macOS runners are often out of capacity,
+  # and a job that never gets a machine is reported as a failed run.
+  macos:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 18
+      - name: Node 18, bash
+        run: node --test && bash e2e/hook-smoke.sh
+      - name: Node 18, zsh
+        shell: zsh -e {0}
+        run: node --test
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Node 22, bash
+        run: node --test && bash e2e/hook-smoke.sh
+      - name: Node 22, zsh
+        shell: zsh -e {0}
+        run: node --test
 
   validate:
     runs-on: ubuntu-latest
