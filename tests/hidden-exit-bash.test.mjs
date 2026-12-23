@@ -24,10 +24,16 @@ test("a run is called hidden exactly when bash hides a failing npm test", (t) =>
   if (spawnSync("bash", ["-c", "exit 7"]).status !== 7) return t.skip("no bash here");
   const cwd = mkdtempSync(join(tmpdir(), "liarliar-bash-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  for (const script of SCRIPTS) {
+  // macOS ships bash 3.2, where `|&` is a syntax error, so nothing runs and there is nothing to compare.
+  const parses = (script) => spawnSync("bash", ["-n", "-c", script]).status === 0;
+  const scripts = SCRIPTS.filter((script) => !script.includes("|&") || parses(script));
+  assert.ok(scripts.length >= SCRIPTS.length - 1);
+  const wrong = [];
+  for (const script of scripts) {
     const { status } = spawnSync("bash", ["-c", `npm() { echo "2 fail"; return 1; }\n${script}`], { cwd });
     const run = entryFor({ hook_event_name: "PostToolUse", tool_name: "Bash", tool_input: { command: script } });
     const blocked = judge(RECEIPT, [{ k: "edit", file: "a.js" }, run]) !== null;
-    assert.equal(blocked, status === 0, `bash exits ${status}: ${script}`);
+    if (blocked !== (status === 0)) wrong.push(`bash exits ${status}, blocked: ${blocked}: ${script}`);
   }
+  assert.deepEqual(wrong, []);
 });
